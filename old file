@@ -1,0 +1,926 @@
+<?php
+/**
+ * Template Part: Interactive 3D Image / Manual
+ * ACF layout name: interactive_3d_manual
+ */
+
+$section_id = 'hc-3d-manual-' . uniqid();
+
+if (!function_exists('hc_3d_get_file_url')) {
+	function hc_3d_get_file_url($file) {
+		if (empty($file)) {
+			return '';
+		}
+
+		if (is_array($file) && !empty($file['url'])) {
+			return $file['url'];
+		}
+
+		if (is_numeric($file)) {
+			return wp_get_attachment_url($file);
+		}
+
+		if (is_string($file)) {
+			return $file;
+		}
+
+		return '';
+	}
+}
+
+if (!function_exists('hc_3d_get_image_url')) {
+	function hc_3d_get_image_url($image, $size = 'large') {
+		if (empty($image)) {
+			return '';
+		}
+
+		if (is_array($image)) {
+			if (!empty($image['sizes'][$size])) {
+				return $image['sizes'][$size];
+			}
+
+			if (!empty($image['url'])) {
+				return $image['url'];
+			}
+		}
+
+		if (is_numeric($image)) {
+			return wp_get_attachment_image_url($image, $size);
+		}
+
+		if (is_string($image)) {
+			return $image;
+		}
+
+		return '';
+	}
+}
+
+$section_title = get_sub_field('section_title');
+$intro_text    = get_sub_field('intro_text');
+
+$default_model_url = 'https://hawkcell.com/wp-content/uploads/2026/06/3D-dog.glb';
+
+$style_settings = get_sub_field('style_settings');
+
+$accent_color     = !empty($style_settings['accent_color']) ? $style_settings['accent_color'] : '#ff9502';
+$background_color = !empty($style_settings['background_color']) ? $style_settings['background_color'] : '#000000';
+$text_color       = !empty($style_settings['text_color']) ? $style_settings['text_color'] : '#ffffff';
+$hotspot_color    = !empty($style_settings['hotspot_color']) ? $style_settings['hotspot_color'] : $accent_color;
+
+$enable_rotation = isset($style_settings['enable_rotation']) ? (bool) $style_settings['enable_rotation'] : true;
+$enable_zoom     = isset($style_settings['enable_zoom']) ? (bool) $style_settings['enable_zoom'] : true;
+
+$animals = array();
+
+if (have_rows('animal_models')) :
+	while (have_rows('animal_models')) : the_row();
+
+		$enable_animal = get_sub_field('enable_animal');
+
+		if ($enable_animal === false) {
+			continue;
+		}
+
+		$animal_label = get_sub_field('animal_label');
+		$animal_key   = get_sub_field('animal_key');
+		$button_label = get_sub_field('button_label');
+
+		$model_file = get_sub_field('model_file');
+		$model_url  = hc_3d_get_file_url($model_file);
+
+		if (!$model_url) {
+			$model_url = get_sub_field('model_url');
+		}
+
+		$animal_key = $animal_key ? sanitize_title($animal_key) : sanitize_title($animal_label);
+
+		if (!$animal_key) {
+			$animal_key = 'small-animal';
+		}
+
+		if (!$animal_label) {
+			$animal_label = ucwords(str_replace('-', ' ', $animal_key));
+		}
+
+		if (!$button_label) {
+			$button_label = $animal_label;
+		}
+
+		$animals[$animal_key] = array(
+			'label'        => $animal_label,
+			'button_label' => $button_label,
+			'model_url'    => $model_url,
+		);
+
+	endwhile;
+endif;
+
+if (empty($animals)) {
+	$animals['small-animal'] = array(
+		'label'        => 'Small Animal',
+		'button_label' => 'Small Animal',
+		'model_url'    => $default_model_url,
+	);
+} else {
+	foreach ($animals as $animal_key => $animal) {
+		if (empty($animals[$animal_key]['model_url']) && $animal_key === 'small-animal') {
+			$animals[$animal_key]['model_url'] = $default_model_url;
+		}
+	}
+}
+
+$default_animal = get_sub_field('default_animal');
+$default_animal = $default_animal ? sanitize_title($default_animal) : '';
+
+if ($default_animal && isset($animals[$default_animal])) {
+	$first_animal_key = $default_animal;
+} else {
+	$first_animal_key = array_key_first($animals);
+}
+
+$hotspots = array();
+
+if (have_rows('organ_hotspots')) :
+	while (have_rows('organ_hotspots')) : the_row();
+
+		$enable_hotspot = get_sub_field('enable_hotspot');
+
+		if ($enable_hotspot === false) {
+			continue;
+		}
+
+		$animal_type = get_sub_field('animal_type');
+		$animal_type = $animal_type ? sanitize_title($animal_type) : $first_animal_key;
+
+		$organ_name    = get_sub_field('organ_name');
+		$organ_key     = get_sub_field('organ_key');
+		$hotspot_label = get_sub_field('hotspot_label');
+
+		$organ_key = $organ_key ? sanitize_title($organ_key) : sanitize_title($organ_name);
+
+		if (!$organ_key) {
+			$organ_key = 'organ';
+		}
+
+		$position_x = get_sub_field('position_x');
+		$position_y = get_sub_field('position_y');
+		$position_z = get_sub_field('position_z');
+
+		$hotspot_size = get_sub_field('hotspot_size');
+		$custom_color = get_sub_field('hotspot_color');
+		$popup_title  = get_sub_field('popup_title');
+		$popup_desc   = get_sub_field('popup_description');
+
+		$gallery_items = array();
+
+		if (have_rows('popup_gallery_items')) :
+			while (have_rows('popup_gallery_items')) : the_row();
+
+				$enable_item = get_sub_field('enable_item');
+
+				if ($enable_item === false) {
+					continue;
+				}
+
+				$before_image = get_sub_field('before_image');
+				$after_image  = get_sub_field('after_image');
+
+				$gallery_items[] = array(
+					'title'            => esc_html(get_sub_field('item_title')),
+					'modality'         => esc_html(get_sub_field('modality')),
+					'before_image'     => esc_url(hc_3d_get_image_url($before_image)),
+					'after_image'      => esc_url(hc_3d_get_image_url($after_image)),
+					'acquisition_time' => esc_html(get_sub_field('acquisition_time')),
+					'machine'          => esc_html(get_sub_field('machine')),
+					'anatomical_zone'  => esc_html(get_sub_field('anatomical_zone')),
+					'description'      => esc_html(get_sub_field('description')),
+				);
+
+			endwhile;
+		endif;
+
+		$hotspot_id = $animal_type . '-' . $organ_key . '-' . uniqid();
+
+		$hotspots[$animal_type][] = array(
+			'id'             => $hotspot_id,
+			'organ_name'     => esc_html($organ_name),
+			'organ_key'      => esc_attr($organ_key),
+			'hotspot_label'  => esc_html($hotspot_label ?: $organ_name),
+			'position_x'     => is_numeric($position_x) ? $position_x : 0,
+			'position_y'     => is_numeric($position_y) ? $position_y : 0,
+			'position_z'     => is_numeric($position_z) ? $position_z : 0,
+			'hotspot_size'   => is_numeric($hotspot_size) ? $hotspot_size : 18,
+			'hotspot_color'  => $custom_color ?: $hotspot_color,
+			'popup_title'    => esc_html($popup_title ?: $organ_name),
+			'popup_desc'     => wp_kses_post($popup_desc),
+			'gallery_items'  => $gallery_items,
+		);
+
+	endwhile;
+endif;
+
+$chart_rows = array();
+
+if (have_rows('modality_chart_rows')) :
+	while (have_rows('modality_chart_rows')) : the_row();
+
+		$chart_rows[] = array(
+			'organ_name' => esc_html(get_sub_field('organ_name')),
+			'cbct'       => (bool) get_sub_field('show_cbct'),
+			'ct'         => (bool) get_sub_field('show_ct'),
+			'mri'        => (bool) get_sub_field('show_mri'),
+			'cbct_label' => esc_html(get_sub_field('cbct_label')),
+			'ct_label'   => esc_html(get_sub_field('ct_label')),
+			'mri_label'  => esc_html(get_sub_field('mri_label')),
+			'row_order'  => intval(get_sub_field('row_order')),
+		);
+
+	endwhile;
+
+	usort($chart_rows, function($a, $b) {
+		return $a['row_order'] <=> $b['row_order'];
+	});
+
+endif;
+?>
+
+<script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+
+<section
+	id="<?php echo esc_attr($section_id); ?>"
+	class="hc-3d-manual"
+	style="
+		--hc-accent: <?php echo esc_attr($accent_color); ?>;
+		--hc-bg: <?php echo esc_attr($background_color); ?>;
+		--hc-text: <?php echo esc_attr($text_color); ?>;
+		--hc-hotspot: <?php echo esc_attr($hotspot_color); ?>;
+	"
+>
+	<div class="hc-3d-manual__inner">
+
+		<?php if ($section_title || $intro_text) : ?>
+			<div class="hc-3d-manual__header">
+				<?php if ($section_title) : ?>
+					<h2><?php echo esc_html($section_title); ?></h2>
+				<?php endif; ?>
+
+				<?php if ($intro_text) : ?>
+					<p><?php echo esc_html($intro_text); ?></p>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+
+		<div class="hc-3d-manual__stage">
+
+			<div class="hc-3d-manual__animal-buttons">
+				<?php foreach ($animals as $animal_key => $animal) : ?>
+					<button
+						type="button"
+						class="hc-animal-btn <?php echo $animal_key === $first_animal_key ? 'is-active' : ''; ?>"
+						data-animal="<?php echo esc_attr($animal_key); ?>"
+					>
+						<?php echo esc_html($animal['button_label']); ?>
+					</button>
+				<?php endforeach; ?>
+			</div>
+
+			<?php foreach ($animals as $animal_key => $animal) : ?>
+				<div
+					class="hc-animal-panel <?php echo $animal_key === $first_animal_key ? 'is-active' : ''; ?>"
+					data-animal-panel="<?php echo esc_attr($animal_key); ?>"
+				>
+					<?php if (!empty($animal['model_url'])) : ?>
+						<model-viewer
+							class="hc-3d-model"
+							src="<?php echo esc_url($animal['model_url']); ?>"
+							alt="<?php echo esc_attr($animal['label']); ?>"
+							camera-controls
+							auto-rotate
+							interaction-prompt="none"
+							shadow-intensity="0"
+							exposure="1"
+							loading="eager"
+							reveal="auto"
+							<?php echo $enable_zoom ? '' : 'disable-zoom'; ?>
+							<?php echo $enable_rotation ? '' : 'disable-pan'; ?>
+						>
+							<?php if (!empty($hotspots[$animal_key])) : ?>
+								<?php foreach ($hotspots[$animal_key] as $hotspot) : ?>
+									<button
+										type="button"
+										class="hc-hotspot"
+										slot="hotspot-<?php echo esc_attr($hotspot['id']); ?>"
+										data-hotspot-id="<?php echo esc_attr($hotspot['id']); ?>"
+										data-position="<?php echo esc_attr($hotspot['position_x'] . 'm ' . $hotspot['position_y'] . 'm ' . $hotspot['position_z'] . 'm'); ?>"
+										data-normal="0m 1m 0m"
+										style="
+											--hotspot-size: <?php echo esc_attr($hotspot['hotspot_size']); ?>px;
+											--hotspot-color: <?php echo esc_attr($hotspot['hotspot_color']); ?>;
+										"
+									>
+										<span class="hc-hotspot__dot"></span>
+										<span class="hc-hotspot__label"><?php echo esc_html($hotspot['hotspot_label']); ?></span>
+									</button>
+								<?php endforeach; ?>
+							<?php endif; ?>
+						</model-viewer>
+					<?php else : ?>
+						<div class="hc-3d-manual__missing-model">
+							No 3D model URL found. Add the GLB file in ACF.
+						</div>
+					<?php endif; ?>
+				</div>
+			<?php endforeach; ?>
+
+		</div>
+
+		<?php if (!empty($chart_rows)) : ?>
+			<div class="hc-3d-manual__chart">
+				<div class="hc-3d-manual__chart-title">Available imaging by anatomical area</div>
+
+				<div class="hc-modality-table">
+					<div class="hc-modality-table__head">
+						<div>Organ</div>
+						<div>CBCT</div>
+						<div>CT</div>
+						<div>MRI</div>
+					</div>
+
+					<?php foreach ($chart_rows as $row) : ?>
+						<div class="hc-modality-table__row">
+							<div><?php echo esc_html($row['organ_name']); ?></div>
+
+							<div class="<?php echo $row['cbct'] ? 'is-available' : 'is-empty'; ?>">
+								<?php echo $row['cbct'] ? esc_html($row['cbct_label'] ?: 'Available') : '—'; ?>
+							</div>
+
+							<div class="<?php echo $row['ct'] ? 'is-available' : 'is-empty'; ?>">
+								<?php echo $row['ct'] ? esc_html($row['ct_label'] ?: 'Available') : '—'; ?>
+							</div>
+
+							<div class="<?php echo $row['mri'] ? 'is-available' : 'is-empty'; ?>">
+								<?php echo $row['mri'] ? esc_html($row['mri_label'] ?: 'Available') : '—'; ?>
+							</div>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			</div>
+		<?php endif; ?>
+
+	</div>
+
+	<div class="hc-3d-popup" aria-hidden="true">
+		<div class="hc-3d-popup__overlay"></div>
+
+		<div class="hc-3d-popup__panel">
+			<button type="button" class="hc-3d-popup__close">×</button>
+			<div class="hc-3d-popup__content"></div>
+		</div>
+	</div>
+
+	<script type="application/json" class="hc-3d-hotspot-data">
+		<?php echo wp_json_encode($hotspots); ?>
+	</script>
+</section>
+
+<style>
+.hc-3d-manual {
+	background: var(--hc-bg);
+	color: var(--hc-text);
+	padding: 80px 24px;
+	overflow: hidden;
+}
+
+.hc-3d-manual * {
+	box-sizing: border-box;
+}
+
+.hc-3d-manual__inner {
+	max-width: 1500px;
+	margin: 0 auto;
+}
+
+.hc-3d-manual__header {
+	max-width: 780px;
+	margin-bottom: 32px;
+}
+
+.hc-3d-manual__header h2 {
+	color: var(--hc-text);
+	font-size: clamp(32px, 4vw, 64px);
+	line-height: 1;
+	margin: 0 0 16px;
+}
+
+.hc-3d-manual__header p {
+	color: rgba(255,255,255,0.72);
+	font-size: 18px;
+	line-height: 1.5;
+	margin: 0;
+}
+
+.hc-3d-manual__stage {
+	position: relative;
+	min-height: 720px;
+	border: 1px solid rgba(255,149,2,0.34);
+	border-radius: 28px;
+	background:
+		radial-gradient(circle at 50% 42%, rgba(255,149,2,0.13), transparent 30%),
+		linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015));
+	overflow: hidden;
+}
+
+.hc-3d-manual__animal-buttons {
+	position: absolute;
+	top: 24px;
+	left: 24px;
+	z-index: 5;
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+
+.hc-animal-btn {
+	border: 1px solid rgba(255,149,2,0.5);
+	background: rgba(0,0,0,0.72);
+	color: var(--hc-text);
+	border-radius: 999px;
+	padding: 11px 18px;
+	font-size: 14px;
+	font-weight: 800;
+	line-height: 1;
+	cursor: pointer;
+	transition: 0.2s ease;
+}
+
+.hc-animal-btn:hover,
+.hc-animal-btn.is-active {
+	background: var(--hc-accent);
+	color: #000000;
+	border-color: var(--hc-accent);
+}
+
+.hc-animal-panel {
+	display: none;
+	width: 100%;
+	height: 720px;
+}
+
+.hc-animal-panel.is-active {
+	display: block;
+}
+
+.hc-3d-model {
+	width: 100%;
+	height: 720px;
+	background: transparent;
+	--poster-color: transparent;
+}
+
+.hc-3d-manual__missing-model {
+	height: 720px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #ffffff;
+	font-size: 18px;
+	border: 1px dashed rgba(255,149,2,0.4);
+}
+
+.hc-hotspot {
+	width: var(--hotspot-size);
+	height: var(--hotspot-size);
+	border: 0;
+	background: transparent;
+	padding: 0;
+	cursor: pointer;
+	transform: translate(-50%, -50%);
+}
+
+.hc-hotspot__dot {
+	display: block;
+	width: var(--hotspot-size);
+	height: var(--hotspot-size);
+	border-radius: 999px;
+	background: var(--hotspot-color);
+	box-shadow:
+		0 0 0 8px rgba(255,149,2,0.16),
+		0 0 26px rgba(255,149,2,0.8);
+}
+
+.hc-hotspot__label {
+	position: absolute;
+	left: calc(var(--hotspot-size) + 10px);
+	top: 50%;
+	transform: translateY(-50%);
+	white-space: nowrap;
+	background: rgba(0,0,0,0.78);
+	color: #ffffff;
+	border: 1px solid rgba(255,149,2,0.45);
+	border-radius: 999px;
+	padding: 7px 11px;
+	font-size: 12px;
+	font-weight: 800;
+	line-height: 1;
+	pointer-events: none;
+}
+
+.hc-3d-popup {
+	display: none;
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+}
+
+.hc-3d-popup.is-open {
+	display: block;
+}
+
+.hc-3d-popup__overlay {
+	position: absolute;
+	inset: 0;
+	background: rgba(0,0,0,0.76);
+	backdrop-filter: blur(8px);
+}
+
+.hc-3d-popup__panel {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: min(1120px, calc(100vw - 32px));
+	max-height: calc(100vh - 48px);
+	transform: translate(-50%, -50%);
+	background: #050505;
+	border: 1px solid rgba(255,149,2,0.52);
+	border-radius: 24px;
+	box-shadow: 0 30px 100px rgba(0,0,0,0.65);
+	overflow: auto;
+}
+
+.hc-3d-popup__close {
+	position: sticky;
+	top: 16px;
+	float: right;
+	z-index: 2;
+	width: 42px;
+	height: 42px;
+	margin: 16px 16px 0 0;
+	border-radius: 999px;
+	border: 1px solid rgba(255,255,255,0.18);
+	background: rgba(255,255,255,0.08);
+	color: #ffffff;
+	font-size: 28px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.hc-3d-popup__content {
+	padding: 44px;
+	clear: both;
+}
+
+.hc-3d-popup__content h3 {
+	color: #ffffff;
+	font-size: clamp(28px, 3vw, 48px);
+	line-height: 1;
+	margin: 0 0 12px;
+}
+
+.hc-3d-popup__desc {
+	color: rgba(255,255,255,0.72);
+	max-width: 760px;
+	line-height: 1.55;
+	margin-bottom: 28px;
+}
+
+.hc-popup-gallery {
+	display: grid;
+	gap: 22px;
+}
+
+.hc-popup-case {
+	border: 1px solid rgba(255,255,255,0.12);
+	border-radius: 18px;
+	padding: 18px;
+	background: rgba(255,255,255,0.04);
+}
+
+.hc-popup-case__top {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.hc-popup-case__title {
+	color: #ffffff;
+	font-size: 20px;
+	font-weight: 800;
+}
+
+.hc-popup-case__modality {
+	color: #000000;
+	background: var(--hc-accent);
+	border-radius: 999px;
+	padding: 6px 10px;
+	font-size: 12px;
+	font-weight: 900;
+	height: fit-content;
+}
+
+.hc-popup-case__images {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+	margin-bottom: 16px;
+}
+
+.hc-popup-case__image {
+	background: #111111;
+	border-radius: 14px;
+	overflow: hidden;
+	border: 1px solid rgba(255,255,255,0.1);
+}
+
+.hc-popup-case__image span {
+	display: block;
+	padding: 9px 12px;
+	color: rgba(255,255,255,0.66);
+	font-size: 12px;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+.hc-popup-case__image img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.hc-popup-case__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+
+.hc-popup-case__meta span {
+	border: 1px solid rgba(255,255,255,0.13);
+	border-radius: 999px;
+	padding: 7px 10px;
+	color: rgba(255,255,255,0.78);
+	font-size: 13px;
+}
+
+.hc-popup-case__description {
+	color: rgba(255,255,255,0.68);
+	line-height: 1.5;
+	margin: 0;
+}
+
+.hc-3d-manual__chart {
+	margin-top: 28px;
+	border: 1px solid rgba(255,149,2,0.24);
+	border-radius: 22px;
+	overflow: hidden;
+	background: rgba(255,255,255,0.035);
+}
+
+.hc-3d-manual__chart-title {
+	padding: 18px 22px;
+	color: #ffffff;
+	font-size: 18px;
+	font-weight: 800;
+	border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.hc-modality-table {
+	width: 100%;
+}
+
+.hc-modality-table__head,
+.hc-modality-table__row {
+	display: grid;
+	grid-template-columns: 1.4fr repeat(3, 1fr);
+}
+
+.hc-modality-table__head > div {
+	padding: 14px 18px;
+	color: var(--hc-accent);
+	font-weight: 900;
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+
+.hc-modality-table__row > div {
+	padding: 16px 18px;
+	color: rgba(255,255,255,0.78);
+	border-bottom: 1px solid rgba(255,255,255,0.07);
+}
+
+.hc-modality-table__row:last-child > div {
+	border-bottom: 0;
+}
+
+.hc-modality-table .is-available {
+	color: #ffffff;
+	font-weight: 800;
+}
+
+.hc-modality-table .is-empty {
+	color: rgba(255,255,255,0.28);
+}
+
+@media (max-width: 768px) {
+	.hc-3d-manual {
+		padding: 48px 16px;
+	}
+
+	.hc-3d-manual__stage,
+	.hc-animal-panel,
+	.hc-3d-model,
+	.hc-3d-manual__missing-model {
+		height: 540px;
+		min-height: 540px;
+	}
+
+	.hc-3d-manual__animal-buttons {
+		top: 16px;
+		left: 16px;
+	}
+
+	.hc-hotspot__label {
+		display: none;
+	}
+
+	.hc-popup-case__images {
+		grid-template-columns: 1fr;
+	}
+
+	.hc-3d-popup__content {
+		padding: 28px 20px;
+	}
+
+	.hc-modality-table {
+		overflow-x: auto;
+	}
+
+	.hc-modality-table__head,
+	.hc-modality-table__row {
+		min-width: 680px;
+	}
+}
+</style>
+
+<script>
+(function() {
+	const section = document.getElementById('<?php echo esc_js($section_id); ?>');
+	if (!section) return;
+
+	const dataScript = section.querySelector('.hc-3d-hotspot-data');
+	let hotspotData = {};
+
+	try {
+		hotspotData = JSON.parse(dataScript.textContent || '{}');
+	} catch (error) {
+		hotspotData = {};
+	}
+
+	const popup = section.querySelector('.hc-3d-popup');
+	const popupContent = section.querySelector('.hc-3d-popup__content');
+	const popupClose = section.querySelector('.hc-3d-popup__close');
+	const popupOverlay = section.querySelector('.hc-3d-popup__overlay');
+
+	function findHotspotById(id) {
+		for (const animalKey in hotspotData) {
+			if (!Array.isArray(hotspotData[animalKey])) continue;
+
+			const found = hotspotData[animalKey].find(function(item) {
+				return item.id === id;
+			});
+
+			if (found) return found;
+		}
+
+		return null;
+	}
+
+	function openPopup(hotspot) {
+		if (!hotspot) return;
+
+		let galleryHtml = '';
+
+		if (hotspot.gallery_items && hotspot.gallery_items.length) {
+			galleryHtml += '<div class="hc-popup-gallery">';
+
+			hotspot.gallery_items.forEach(function(item) {
+				galleryHtml += `
+					<article class="hc-popup-case">
+						<div class="hc-popup-case__top">
+							<div class="hc-popup-case__title">${item.title || ''}</div>
+							${item.modality ? `<div class="hc-popup-case__modality">${item.modality}</div>` : ''}
+						</div>
+
+						<div class="hc-popup-case__images">
+							${item.before_image ? `
+								<div class="hc-popup-case__image">
+									<span>Before</span>
+									<img src="${item.before_image}" alt="Before image">
+								</div>
+							` : ''}
+
+							${item.after_image ? `
+								<div class="hc-popup-case__image">
+									<span>After</span>
+									<img src="${item.after_image}" alt="After image">
+								</div>
+							` : ''}
+						</div>
+
+						<div class="hc-popup-case__meta">
+							${item.acquisition_time ? `<span>Acquisition: ${item.acquisition_time}</span>` : ''}
+							${item.machine ? `<span>Machine: ${item.machine}</span>` : ''}
+							${item.anatomical_zone ? `<span>Zone: ${item.anatomical_zone}</span>` : ''}
+						</div>
+
+						${item.description ? `<p class="hc-popup-case__description">${item.description}</p>` : ''}
+					</article>
+				`;
+			});
+
+			galleryHtml += '</div>';
+		} else {
+			galleryHtml = '<p class="hc-3d-popup__desc">No gallery items added yet.</p>';
+		}
+
+		popupContent.innerHTML = `
+			<h3>${hotspot.popup_title || hotspot.organ_name || ''}</h3>
+			${hotspot.popup_desc ? `<div class="hc-3d-popup__desc">${hotspot.popup_desc}</div>` : ''}
+			${galleryHtml}
+		`;
+
+		popup.classList.add('is-open');
+		popup.setAttribute('aria-hidden', 'false');
+		document.documentElement.style.overflow = 'hidden';
+	}
+
+	function closePopup() {
+		if (!popup) return;
+
+		popup.classList.remove('is-open');
+		popup.setAttribute('aria-hidden', 'true');
+
+		if (popupContent) {
+			popupContent.innerHTML = '';
+		}
+
+		document.documentElement.style.overflow = '';
+	}
+
+	section.querySelectorAll('.hc-hotspot').forEach(function(button) {
+		button.addEventListener('click', function(event) {
+			event.preventDefault();
+			event.stopPropagation();
+
+			const hotspotId = button.getAttribute('data-hotspot-id');
+			const hotspot = findHotspotById(hotspotId);
+
+			openPopup(hotspot);
+		});
+	});
+
+	section.querySelectorAll('.hc-animal-btn').forEach(function(button) {
+		button.addEventListener('click', function() {
+			const animal = button.getAttribute('data-animal');
+
+			section.querySelectorAll('.hc-animal-btn').forEach(function(btn) {
+				btn.classList.toggle('is-active', btn === button);
+			});
+
+			section.querySelectorAll('.hc-animal-panel').forEach(function(panel) {
+				panel.classList.toggle('is-active', panel.getAttribute('data-animal-panel') === animal);
+			});
+
+			closePopup();
+		});
+	});
+
+	if (popupClose) {
+		popupClose.addEventListener('click', closePopup);
+	}
+
+	if (popupOverlay) {
+		popupOverlay.addEventListener('click', closePopup);
+	}
+
+	document.addEventListener('keydown', function(event) {
+		if (event.key === 'Escape' && popup && popup.classList.contains('is-open')) {
+			closePopup();
+		}
+	});
+})();
+</script>
